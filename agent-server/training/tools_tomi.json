@@ -1,0 +1,219 @@
+[
+ {
+  "type": "function",
+  "function": {
+   "name": "pet_control",
+   "description": "Điều khiển Tomi và chế độ hiển thị 2 màn hình HoloCore.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "feed",
+       "pet",
+       "set_mode",
+       "status"
+      ]
+     },
+     "mode": {
+      "type": "integer",
+      "description": "0=3D Jellyfish, 1=AI HoloCore, 2=Tomi Matrix"
+     },
+     "flakes": {
+      "type": "integer",
+      "description": "Số lượng thức ăn (1-5)"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "pc_hid_action",
+   "description": "Gửi lệnh bàn phím/nguồn USB-HID qua ESP32-S3 tới laptop/PC.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "cmd": {
+      "type": "string",
+      "enum": [
+       "wake",
+       "lock",
+       "sleep",
+       "play_pause",
+       "vol_up",
+       "vol_down",
+       "mute"
+      ]
+     }
+    },
+    "required": [
+     "cmd"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "launch_app",
+   "description": "Mở ứng dụng cho phép trên Windows PC (vd: antigravity, antigravity_ide, terminal, explorer, browser, kicad, zalo, obs).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "app_name": {
+      "type": "string",
+      "enum": [
+       "antigravity",
+       "antigravity_ide",
+       "terminal",
+       "explorer",
+       "browser",
+       "kicad",
+       "zalo",
+       "obs"
+      ]
+     }
+    },
+    "required": [
+     "app_name"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "get_pc_status",
+   "description": "Kiểm tra trạng thái hiện tại của máy tính, ứng dụng đang chạy, Tailscale, Cloudflared và Claude Remote.",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "start_claude_remote",
+   "description": "Bật, kiểm tra hoặc dừng phiên Claude Remote Control trong thư mục dự án trên PC.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "start",
+       "status",
+       "stop"
+      ]
+     },
+     "project_dir": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "ask_antigravity",
+   "description": "Đọc ngữ cảnh dự án trong workspace mặc định để giải thích lại dễ hiểu cho bạn hoặc tạo task brief gửi Antigravity.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "prompt": {
+      "type": "string"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "explain",
+       "task_brief"
+      ]
+     },
+     "focus_file": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "prompt"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "save_memory",
+   "description": "Lưu thông tin/thói quen/sở thích dài hạn của bạn vào bộ nhớ SQLite.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     },
+     "category": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "value"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "search_memory",
+   "description": "Tìm lại thông tin đã ghi nhớ về bạn hoặc dự án.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "set_reminder",
+   "description": "Đặt lời nhắc hẹn giờ sau một khoảng thời gian (giây hoặc phút).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "title": {
+      "type": "string"
+     },
+     "delay_seconds": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "title",
+     "delay_seconds"
+    ]
+   }
+  }
+ }
+]

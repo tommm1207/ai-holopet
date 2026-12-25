@@ -1,0 +1,79 @@
+{
+  "board": {
+    "3dviewsettings": {},
+    "design_settings": {
+      "rules": {
+        "solder_mask_min_width": 0.0
+      }
+    }
+  },
+  "meta": {
+    "filename": "tommm_usbc_wing.kicad_pro",
+    "version": 3
+  },
+  "net_settings": {
+    "classes": [
+      {
+        "name": "Default",
+        "clearance": 0.15,
+        "track_width": 0.25,
+        "via_diameter": 0.6,
+        "via_drill": 0.3
+      },
+      {
+        "name": "Power_5V",
+        "clearance": 0.15,
+        "track_width": 0.5,
+        "via_diameter": 0.65,
+        "via_drill": 0.3
+      },
+      {
+        "name": "USB_Diff",
+        "clearance": 0.15,
+        "track_width": 0.25,
+        "diff_pair_width": 0.25,
+        "diff_pair_gap": 0.16,
+        "via_diameter": 0.6,
+        "via_drill": 0.3
+      }
+    ],
+    "netclass_assignments": {
+      "+5V_USB": [
+        "Power_5V"
+      ],
+      "GND": [
+        "Power_5V"
+      ],
+      "USB_D+": [
+        "USB_Diff"
+      ],
+      "USB_D-": [
+        "USB_Diff"
+      ]
+    },
+    "netclass_patterns": [
+      {
+        "netclass": "Power_5V",
+        "pattern": "+5V_USB"
+      },
+      {
+        "netclass": "Power_5V",
+        "pattern": "GND"
+      },
+      {
+        "netclass": "USB_Diff",
+        "pattern": "USB_D+"
+      },
+      {
+        "netclass": "USB_Diff",
+        "pattern": "USB_D-"
+      }
+    ]
+  },
+  "sheets": [
+    [
+      "9b2a4d11-7e5c-4c88-9e2b-7c4d8f210101",
+      "Root"
+    ]
+  ]
+}

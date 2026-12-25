@@ -1,0 +1,91 @@
+{
+  "board": {
+    "3dviewsettings": {},
+    "design_settings": {
+      "rules": {
+        "solder_mask_min_width": 0.0
+      }
+    }
+  },
+  "meta": {
+    "filename": "tommm_sd_wing.kicad_pro",
+    "version": 3
+  },
+  "net_settings": {
+    "classes": [
+      {
+        "name": "Default",
+        "clearance": 0.15,
+        "track_width": 0.25,
+        "via_diameter": 0.6,
+        "via_drill": 0.3
+      },
+      {
+        "name": "Power_3V3",
+        "clearance": 0.15,
+        "track_width": 0.45,
+        "via_diameter": 0.65,
+        "via_drill": 0.3
+      },
+      {
+        "name": "SD_SPI",
+        "clearance": 0.15,
+        "track_width": 0.22,
+        "via_diameter": 0.6,
+        "via_drill": 0.3
+      }
+    ],
+    "netclass_assignments": {
+      "+3V3": [
+        "Power_3V3"
+      ],
+      "GND": [
+        "Power_3V3"
+      ],
+      "SD_CS": [
+        "SD_SPI"
+      ],
+      "SD_MOSI": [
+        "SD_SPI"
+      ],
+      "SD_CLK": [
+        "SD_SPI"
+      ],
+      "SD_MISO": [
+        "SD_SPI"
+      ]
+    },
+    "netclass_patterns": [
+      {
+        "netclass": "Power_3V3",
+        "pattern": "+3V3"
+      },
+      {
+        "netclass": "Power_3V3",
+        "pattern": "GND"
+      },
+      {
+        "netclass": "SD_SPI",
+        "pattern": "SD_CS"
+      },
+      {
+        "netclass": "SD_SPI",
+        "pattern": "SD_MOSI"
+      },
+      {
+        "netclass": "SD_SPI",
+        "pattern": "SD_CLK"
+      },
+      {
+        "netclass": "SD_SPI",
+        "pattern": "SD_MISO"
+      }
+    ]
+  },
+  "sheets": [
+    [
+      "4e19b8c2-3a14-4d91-8f2a-9a6c11302202",
+      "Root"
+    ]
+  ]
+}

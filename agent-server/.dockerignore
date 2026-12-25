@@ -1,0 +1,24 @@
+# Build context = agent-server/. Nothing private or machine-local may be baked into the image.
+
+# Secrets and personal data (API keys, tokens, the SQLite memory with conversations and voiceprints)
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-*
+*.sqlite*
+
+# Large local artefacts. The CAM++ speaker model is not shipped: mount it or run
+# scripts/download_speaker_model.py in the container if you need the voice lock there.
+models/
+.venv/
+
+# Caches and test artefacts
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.uv-cache/
+tests/
+.git/

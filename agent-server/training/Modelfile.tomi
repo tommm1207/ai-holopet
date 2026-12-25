@@ -1,0 +1,69 @@
+# Ollama Modelfile cho Tomi offline. Script Colab tu sua dong FROM theo ban da train.
+#   ollama create tomi-1.5b -f Modelfile.tomi        (dat file nay canh file .gguf)
+#   roi dat OLLAMA_MODEL=tomi-1.5b trong agent-server\.env
+# Cau huong dan (system prompt) do server gui moi luot, khong ghi o day de khoi lech nhau.
+
+FROM ./tomi-1.5b-q4_k_m.gguf
+
+PARAMETER num_ctx 4096
+PARAMETER num_predict 220
+PARAMETER stop <|im_end|>
+PARAMETER stop <|im_start|>
+
+# Khuon hoi thoai cua qwen2.5 tren ollama.com; chi khac o cho moi lenh nam trong mot khoi <tool_call> rieng,
+# dung nhu khuon goc cua Qwen ma script train su dung. Phai giu dong "if .ToolCalls": Ollama do dong do de nhan ra lenh.
+TEMPLATE """{{- if .Messages }}
+{{- if or .System .Tools }}<|im_start|>system
+{{- if .System }}
+{{ .System }}
+{{- end }}
+{{- if .Tools }}
+
+# Tools
+
+You may call one or more functions to assist with the user query.
+
+You are provided with function signatures within <tools></tools> XML tags:
+<tools>
+{{- range .Tools }}
+{"type": "function", "function": {{ .Function }}}
+{{- end }}
+</tools>
+
+For each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:
+<tool_call>
+{"name": <function-name>, "arguments": <args-json-object>}
+</tool_call>
+{{- end }}<|im_end|>
+{{ end }}
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 -}}
+{{- if eq .Role "user" }}<|im_start|>user
+{{ .Content }}<|im_end|>
+{{ else if eq .Role "assistant" }}<|im_start|>assistant
+{{- if .Content }}
+{{ .Content }}
+{{- end }}
+{{- if .ToolCalls }}
+{{- range .ToolCalls }}
+<tool_call>
+{"name": "{{ .Function.Name }}", "arguments": {{ .Function.Arguments }}}
+</tool_call>
+{{- end }}
+{{- end }}{{ if not $last }}<|im_end|>
+{{ end }}
+{{- else if eq .Role "tool" }}<|im_start|>user
+<tool_response>
+{{ .Content }}
+</tool_response><|im_end|>
+{{ end }}
+{{- if and (ne .Role "assistant") $last }}<|im_start|>assistant
+{{ end }}
+{{- end }}
+{{- else }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ end }}{{ .Response }}{{ if .Response }}<|im_end|>{{ end }}"""

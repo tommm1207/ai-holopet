@@ -1,0 +1,6 @@
+"Reference","Value","Footprint","LCSC","QUANTITY"
+"C1","100nF","Capacitor_SMD:C_0603_1608Metric","C14663","1"
+"C2","10uF","Capacitor_SMD:C_0603_1608Metric","C19702","1"
+"J1","MICROSD_HINGED","Connector_Card:microSD_HC_Wuerth_693072010801","C164170","1"
+"J2","MAIN_SD_6P","Connector_JST:JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical","C131342","1"
+"R1-R3","10k","Resistor_SMD:R_0603_1608Metric","C25804","3"

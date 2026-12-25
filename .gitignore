@@ -1,0 +1,31 @@
+# Build / Toolchain / Caches (ignored so repo stays lean)
+.uv-cache/
+tools/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# PlatformIO & IDE build artifacts
+firmware/.pio/
+.pio/
+.vscode/
+
+# Secrets & local runtime state
+.env
+agent-server/.env
+firmware/src/secrets.h
+*.db
+*.db-wal
+*.db-shm
+hardware/pcb/live_status.json
+
+# Large binary backups & speaker ONNX models
+*.bak
+~$*
+agent-server/models/
+
+# Old snapshot of hardware/pcb
+hardware/pcb.zip
+
+# KiCad local history
+.history/

@@ -1,0 +1,46 @@
+(version 1)
+
+# ==============================================================================
+# AI HoloCore (2-Layer) — International PCB Design & EMI Rules
+# Standards: USB 2.0 FS, IPC-2221 / IPC-2152, JLCPCB Standard 2-Layer 1.6mm FR4 1oz
+# ==============================================================================
+
+(rule "USB2_2L_DiffPair"
+	(condition "A.inDiffPair('USB_D*') && A.Type == 'Track'")
+	(constraint track_width (min 0.18mm) (opt 0.25mm) (max 0.35mm))
+	(constraint diff_pair_gap (min 0.14mm) (opt 0.16mm))
+	(constraint length (max 75mm))
+	(constraint skew (max 5.0mm))
+)
+
+(rule "SPI_HS_40MHz"
+	(condition "A.NetClass == 'SPI_HS' && A.Type == 'Track'")
+	(constraint track_width (min 0.15mm) (opt 0.22mm))
+	(constraint length (max 95mm))
+)
+
+(rule "SPI_HS_EMI_Clearance"
+	(condition "A.NetClass == 'SPI_HS' && A.Type == 'Track' && B.Type == 'Track'")
+	(constraint clearance (min 0.18mm))
+)
+
+(rule "I2S_Audio_Isolation"
+	(condition "A.NetClass == 'I2S_Audio' && A.Type == 'Track' && B.Type == 'Track'")
+	(constraint clearance (min 0.22mm))
+)
+
+(rule "IPC2221_Power_Width"
+	(condition "A.NetClass == 'Power' && A.Type == 'Track'")
+	(constraint track_width (min 0.25mm) (opt 0.50mm))
+)
+
+(rule "IPC2221_JLCPCB_2L_Track"
+	(condition "A.Type == 'Track'")
+	(constraint track_width (min 0.15mm))
+)
+
+(rule "IPC2221_JLCPCB_2L_Fab"
+	(constraint hole_clearance (min 0.25mm))
+	(constraint edge_clearance (min 0.30mm))
+	(constraint annular_width (min 0.125mm))
+)

@@ -1,0 +1,4 @@
+"Reference","Value","Footprint","LCSC","QUANTITY"
+"C1","100nF","Capacitor_SMD:C_0603_1608Metric","C14663","1"
+"J1","TYPE-C-31-M-12","Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12","C165948","1"
+"J2","MAIN_USBC_6P","Connector_JST:JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical","C131342","1"

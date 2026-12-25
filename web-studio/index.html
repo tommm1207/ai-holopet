@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI HoloCore — Dual-Screen Aero-Core Studio (Hologram + OLED HUD)</title>
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-dot"></span>
+      <div>
+        <h1>AI HoloPet Studio • HoloCore Dual-Screen</h1>
+        <p class="subtitle">Khối Aero-Core 2 Màn Hình (Lăng Kính Đỉnh + Visor OLED Trước) • PCB 2 Lớp 62 LK + 3 Lỗ Vít • Agy / Claude / Gemini / Groq / Ollama</p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="sim">1. Hộp Cá AI &amp; Voice</button>
+      <button class="tab-btn" data-tab="view3d">2. Xem 3D &amp; Tách Lớp</button>
+      <button class="tab-btn" data-tab="wiring">3. Sơ Đồ Cắm Dây</button>
+      <button class="tab-btn" data-tab="bom">4. Danh Sách Mua Đồ</button>
+      <button class="tab-btn" data-tab="pcb">5. Bo PCB 2 Lớp (AI Tự Đi Dây)</button>
+    </nav>
+    <div class="status-pill" id="connPill">Đang kết nối...</div>
+    <button type="button" class="pill" id="btnApiToken" title="Cấu hình AGENT_API_TOKEN" style="margin-left:8px;">🔑 Token</button>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: SIMULATOR + VOICE -->
+    <section id="tab-sim" class="tab-panel active">
+      <div class="grid-two">
+        <div class="card sim-card">
+          <div class="card-head">
+            <h2>Mô Phỏng Hộp AI HoloCore (3 Chế Độ)</h2>
+            <div class="badges">
+              <span class="badge" id="badgeSize">Size 1/5</span>
+              <span class="badge" id="badgeMood">happy</span>
+            </div>
+          </div>
+          <div class="filter-pills" id="holoModeFilters" style="margin-bottom:8px;">
+            <button type="button" class="pill active" data-holo-mode="0">🪼 3D Sứa</button>
+            <button type="button" class="pill" data-holo-mode="1">💠 AI HoloCore</button>
+            <button type="button" class="pill" data-holo-mode="2">🐟 Tomi + Matrix</button>
+          </div>
+          <canvas id="simCanvas" width="480" height="440"></canvas>
+          <div class="reply-box" id="aiReplyBox">Tomi đã sẵn sàng đồng hành!</div>
+          <div class="btn-row">
+            <button id="btnFeed" class="btn primary">🐟 Lắc Nam Châm</button>
+            <button id="btnTouch" class="btn success">✋ Chạm / Đổi Mode</button>
+            <button id="btnMirror" class="btn secondary">🪞 Lật Gương 45°</button>
+            <button id="btnReset" class="btn danger">↺ Reset</button>
+          </div>
+          <div class="btn-row" style="margin-top:8px;">
+            <button type="button" class="btn primary" data-pc-cmd="wake">⚡ Bật / Wake Laptop</button>
+            <button type="button" class="btn secondary" data-pc-cmd="lock">🔒 Khóa PC</button>
+            <button type="button" class="btn secondary" data-pc-cmd="play_pause">⏯️ Play/Pause</button>
+            <button type="button" class="btn secondary" data-pc-cmd="vol_up">🔊 Vol+</button>
+            <button type="button" class="btn secondary" data-pc-cmd="vol_down">🔉 Vol-</button>
+            <button type="button" class="btn secondary" data-pc-cmd="mute">🔇 Mute</button>
+          </div>
+        </div>
+
+        <div class="card chat-card">
+          <h2>Trợ Lý AI Tomi (Agy / Claude / Gemini / Groq / Ollama)</h2>
+          <p class="hint">Ngân sách &lt;25s đồng bộ ESP32: khóa giọng neural CAM++ 192-dim (0 token người lạ), ưu tiên runner/API và ra lệnh PC qua USB HID.</p>
+          <div class="voice-controls">
+            <button id="btnMic" class="btn voice-btn">🎤 Bấm để Nói (Tiếng Việt)</button>
+            <label class="toggle-wrap">
+              <input type="checkbox" id="chkSpeak" checked />
+              <span>🔊 Đọc to câu trả lời</span>
+            </label>
+          </div>
+          <div class="voice-controls" style="margin-top:8px; flex-wrap:wrap; gap:6px; align-items:center;">
+            <span class="badge" id="voiceLockBadge">Khóa giọng: Đang kiểm tra...</span>
+            <button id="btnEnrollVoice" type="button" class="btn secondary">🎙️ Đăng ký giọng (3s)</button>
+            <button id="btnTestVoice" type="button" class="btn secondary">🧪 Thử nhận diện</button>
+            <button id="btnResetVoice" type="button" class="btn danger">🗑️ Xóa mẫu</button>
+          </div>
+          <div class="chat-log" id="chatLog"></div>
+          <div class="chat-input-row">
+            <input type="text" id="chatInput" placeholder="VD: 'Bật laptop', 'Khóa máy', 'Chuyển sang AI HoloCore'..." />
+            <button id="btnSend" class="btn primary">Gửi</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 3D VIEWER & EXPLODED VIEW -->
+    <section id="tab-view3d" class="tab-panel">
+      <div class="grid-3d">
+        <div class="card view3d-card">
+          <div class="card-head">
+            <h2>Mô Hình 3D Lắp Ráp (Kéo Chuột Để Xoay 360°)</h2>
+            <div class="btn-row-compact">
+              <button id="btnResetCam" class="btn secondary">Đặt lại góc nhìn</button>
+              <button id="btnToggleShaker" class="btn primary">✨ Lắc Hologram</button>
+            </div>
+          </div>
+          <canvas id="viewer3dCanvas" width="760" height="500"></canvas>
+          <div class="explode-bar">
+            <label for="explodeSlider"><strong>Tách lớp lắp ráp (Exploded View):</strong> <span id="explodeVal">0%</span></label>
+            <input type="range" id="explodeSlider" min="0" max="100" value="0" />
+          </div>
+          <div class="color-picker-row" id="shellColorPicker">
+            <strong>Phiên bản phối màu Aero-Core:</strong>
+            <button type="button" class="pill active" data-palette="ceramic_aero"><span class="color-dot" style="background:linear-gradient(135deg,#eef2f6,#38bdf8)"></span>Ceramic Aero</button>
+            <button type="button" class="pill" data-palette="obsidian_cyber"><span class="color-dot" style="background:linear-gradient(135deg,#0b0f17,#22d3ee)"></span>Obsidian Cyber</button>
+            <button type="button" class="pill" data-palette="gunmetal_gold"><span class="color-dot" style="background:linear-gradient(135deg,#334155,#fbbf24)"></span>Gunmetal Gold</button>
+            <button type="button" class="pill" data-palette="sunset_mecha"><span class="color-dot" style="background:linear-gradient(135deg,#e2e8f0,#f97316)"></span>Sunset Mecha</button>
+          </div>
+        </div>
+
+        <div class="card side-info">
+          <h3>Kiến Trúc Dual-Screen Aero-Core</h3>
+          <ul class="part-legend">
+            <li><span class="swatch" style="background:#38bdf8"></span><div class="legend-text"><strong>Màn Hình #1 (Đỉnh Vương Miện):</strong> Lăng kính Holo 30mm trên khung vát Cyber-Crown + vòng sáng Cyan (IPS 2.0" ST7789 SPI <code>J2</code>)</div></li>
+            <li><span class="swatch" style="background:#f97316"></span><div class="legend-text"><strong>Màn Hình #2 (Mặt Trước 26.6°):</strong> Kính Visor đen tràn viền cam Sunset cho OLED 0.96" HUD + lỗ mic ẩn góc dưới (I2C <code>J8</code>)</div></li>
+            <li><span class="swatch" style="background:#eef2f6"></span><div class="legend-text"><strong>Loa Ma Trận B&amp;O + Đai Halo Eo:</strong> 19 lỗ loa chấm tròn tỏa tâm (bỏ sọc ngang) &amp; đai nhựa trong cao 3,4 mm quanh eo, 4 LED <code>SK6812</code> chiếu xuyên qua</div></li>
+            <li><span class="swatch" style="background:#18202c"></span><div class="legend-text"><strong>Đế Kín Gunmetal + PCB 2 Lớp (62 LK):</strong> Đáy kín 3mm, khay LiPo <code>103040</code> + nắp giữ pin, 5 chốt định vị góc &amp; 3 trụ M3 (lỗ mồi Ø2,7)</div></li>
+            <li><span class="swatch" style="background:#94a3b8"></span><div class="legend-text"><strong>Mặt Sau:</strong> chỉ có hai cổng USB-C / MicroSD, không khoét thêm khe gió hay công tắc; cổng USB-C nằm trong hốc sâu 2 mm vừa đầu cáp</div></li>
+            <li><span class="swatch" style="background:#0ea5e9"></span><div class="legend-text"><strong>Lỗ Mic:</strong> lỗ kim Ø1,1 mm ở giữa, ngay dưới màn OLED; bo mic nằm sau bo OLED, nối bằng ống dẫn âm 6,4 mm</div></li>
+            <li><span class="swatch" style="background:#f97316"></span><div class="legend-text"><strong>Tắt Mic Dưới Đáy:</strong> công tắc gạt nằm chìm trong hốc 14 × 6 mm dưới đế (dấu <code>|</code> bật, <code>o</code> tắt), nhìn ngang không thấy; cắt hẳn đường dữ liệu mic</div></li>
+            <li><span class="swatch" style="background:#475569"></span><div class="legend-text"><strong>Lắp Vỏ Trên:</strong> hai bo cánh USB-C / MicroSD nằm trên giá của khung giữa; vỏ trên (mang loa, OLED, mic, Hall, nút nguồn) úp thẳng xuống rồi bắt 3 ốc đáy</div></li>
+          </ul>
+          <hr />
+          <h3>Tải File 3D CAD Aero-Core (STEP / STL)</h3>
+          <p class="hint">In tách màu từng chi tiết hoặc lắp ráp đầy đủ với PCB 2 lớp (62 LK + 3 lỗ vít):</p>
+          <div class="download-stack">
+            <a class="btn success" href="/stl/holocore_assembly.STEP" download>⬇ Lắp Ráp Full 2 Màn Hình + Vỏ Aero-Core (.STEP)</a>
+            <a class="btn primary" href="/stl/holocore_shell.STEP" download>⬇ Vỏ Ceramic Aero-Core (Visor + B&amp;O Dots) (.STEP)</a>
+            <a class="btn primary" href="/stl/holocore_shell.STL" download>⬇ Vỏ Ceramic Aero-Core (.STL In 3D)</a>
+            <a class="btn secondary" href="/stl/holocore_halo_ring.STL" download>⬇ Đai Sáng Halo Eo (.STL In Nhựa Trong)</a>
+            <a class="btn secondary" href="/stl/holocore_battery_cover.STL" download>⬇ Nắp Giữ Pin (.STL In 3D)</a>
+            <a class="btn secondary" href="/stl/holocore_accents.STL" download>⬇ Bộ Viền Crown + Visor Cam + Cánh Bên (.STL)</a>
+            <a class="btn secondary" href="/stl/holocore_base.STEP" download>⬇ Đế Kín Gunmetal + 3 Trụ Đỡ PCB M3 (.STEP)</a>
+            <a class="btn secondary" href="/stl/holocore_base.STL" download>⬇ Đế Kín Gunmetal + 3 Trụ Đỡ PCB M3 (.STL In 3D)</a>
+            <a class="btn secondary" href="/stl/holocore_mid_chassis.STL" download>⬇ Khung Đỡ Giữa Loa + Amp + Màn 2.0" (.STL In 3D)</a>
+            <a class="btn secondary" href="/stl/holocore_cad_preview.png" target="_blank">🔍 Xem Ảnh 4 Góc Aero-Core (.PNG)</a>
+            <a class="btn secondary" href="/stl/holocore_enclosure_views.png" target="_blank">🔍 Xem Mặt Sau + Các Tầng Lắp + Mặt Đáy (.PNG)</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: INTERACTIVE WIRING -->
+    <section id="tab-wiring" class="tab-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Sơ Đồ Cắm Header &amp; Wing Trên Bo PCB (62 LK • 2 Lớp)</h2>
+          <div class="filter-pills" id="wiringFilters">
+            <button class="pill active" data-mod="all">Hiện Tất Cả</button>
+            <button class="pill" data-mod="tft">IPS 2.0" ST7789 (J2)</button>
+            <button class="pill" data-mod="oled">OLED 0.96" I2C (J8)</button>
+            <button class="pill" data-mod="mic">Micro INMP441 (J3)</button>
+            <button class="pill" data-mod="amp">Loa MAX98357A (J4)</button>
+            <button class="pill" data-mod="wing">Cánh USB-C &amp; SD (J1/J7)</button>
+          </div>
+        </div>
+        <div class="grid-two">
+          <div class="svg-wrap">
+            <svg id="wiringSvg" viewBox="0 0 720 460" width="100%"></svg>
+          </div>
+          <div>
+            <h3>Bảng Chân ESP32-S3-WROOM-1 ↔ Header PCB</h3>
+            <p class="hint">Khớp đồng bộ 100% với <code>firmware/include/pinout.h</code> và schematic KiCad. Bấm lọc từng cụm bên trên hoặc click trực tiếp vào khối.</p>
+            <div class="table-wrap">
+              <table id="wiringTable">
+                <thead>
+                  <tr><th>Module</th><th>Chân Module</th><th>Chân ESP32-S3</th><th>Màu dây gợi ý</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SHOPPING BOM -->
+    <section id="tab-bom" class="tab-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Danh Sách Mua Linh Kiện &amp; Đặt Mạch (JLCPCB + Shopee)</h2>
+          <div class="bom-total">Đã chọn: <strong id="bomProgress">0/0</strong> • Ước tính: <strong id="bomCost">0đ</strong></div>
+        </div>
+        <p class="hint">Đồng bộ với file Excel chi tiết <code>hardware/Tommm_V4_Mua_Linh_Kien_Va_Dat_Gia_Cong_VN.xlsx</code>: gồm đặt PCB 2 lớp (chính + cánh USB-C + cánh MicroSD), cụm module rời (2 màn hình, INMP441, MAX98357A), pin LiPo <code>103040</code> và vỏ in 3D.</p>
+        <div class="table-wrap">
+          <table id="bomTable">
+            <thead>
+              <tr><th>Đã mua</th><th>Món đồ</th><th>Từ khóa tìm trên Shopee</th><th>SL</th><th>Giá ước tính</th><th>Ghi chú</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: 2-LAYER EMI-OPTIMIZED AI-ROUTED PCB (LIVE VIEWER) -->
+    <section id="tab-pcb" class="tab-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Bo Mạch PCB 2 Lớp — Upright Pentagon</h2>
+          <div class="badges">
+            <span class="badge" id="pcbDrcBadge">Đang tải trạng thái...</span>
+            <span class="badge">Ngũ Giác Gọt 5 Góc (R_cut=36.6mm + Bo 1.8mm) • 2 Lớp • 62 LK + 3 Lỗ M3 • Mặt dưới phủ GND</span>
+            <button class="btn primary" id="btnRebuildPcb" type="button">▶ Chạy lại AI Đi Dây (Xem Trực Tiếp)</button>
+          </div>
+        </div>
+        <p class="hint">
+          Bố cục <strong>Flat-Bottom Upright Pentagon 2 Lớp (62 linh kiện + 3 lỗ M3 = 65 footprints)</strong>: <strong>ESP32-S3-WROOM-1 (U1)</strong> dựng đứng tại đỉnh trên thoáng RF,
+          nối ra 2 bo cánh <strong>USB-C (J1)</strong> &amp; <strong>MicroSD SPI (J7)</strong>, tích hợp sạc pin LiPo <strong>TP4056 + B5819W (U2/J10)</strong>, chống cắm ngược cực pin <strong>(Q2)</strong>, đo điện áp nguồn <strong>(R12/R13 → GPIO3)</strong>,
+          cụm mở rộng <strong>I2C (J8 + trở kéo R14/R15 4.7kΩ)</strong>, <strong>Touch (J9)</strong>, <strong>EXP_AUX 8-Pin (J11)</strong> &amp; công tắc ngắt Micro <strong>SW3</strong>, mặt dưới <code>B.Cu</code> phủ đồng GND (có một số đường tín hiệu đi mặt dưới), vùng trống mặt trên <code>F.Cu</code> cũng phủ GND; kết quả kiểm tra ERC/DRC của lần chạy gần nhất hiện ở nhãn phía trên. Bo nằm trong vỏ <strong>Dodecahedron</strong>.
+        </p>
+
+        <div class="pcb-live-box">
+          <div class="pcb-live-top">
+            <strong id="pcbStageText">Sẵn sàng xem trực tiếp</strong>
+            <span id="pcbProgressLabel">0%</span>
+          </div>
+          <div class="pcb-progress-track">
+            <div class="pcb-progress-fill" id="pcbProgressBar" style="width: 0%"></div>
+          </div>
+          <pre class="pcb-live-log" id="pcbLiveLogs">Chờ dữ liệu từ AI PCB Pipeline...</pre>
+        </div>
+
+        <div class="pcb-toolbar">
+          <div class="filter-pills" id="pcbLayerFilters">
+            <button class="pill active" data-pcb-layer="/pcb/ai_holopet_2d.svg" type="button">Tất cả (F.Cu + B.Cu)</button>
+            <button class="pill" data-pcb-layer="/pcb/ai_holopet_fcu.svg" type="button">Chỉ Mặt Trên (F.Cu Đỏ)</button>
+            <button class="pill" data-pcb-layer="/pcb/ai_holopet_bcu.svg" type="button">Chỉ Mặt Dưới (B.Cu GND Xanh)</button>
+            <button class="pill" data-pcb-layer="/pcb/ai_holopet_sch.svg" type="button">Sơ Đồ Nguyên Lý (Schematic)</button>
+          </div>
+          <label class="pcb-zoom-wrap">
+            Zoom: <strong id="pcbZoomVal">100%</strong>
+            <input type="range" id="pcbZoom" min="100" max="250" value="100" step="10" />
+          </label>
+        </div>
+
+        <div class="pcb-svg-viewport">
+          <img id="pcbLive2dImg" src="/pcb/ai_holopet_2d.svg" alt="PCB 2D Live Layer Viewer" />
+        </div>
+
+        <div class="pcb-gallery">
+          <figure class="pcb-fig">
+            <figcaption>0. Bo Trần Chưa Gắn Linh Kiện (Bare PCB 2 Lớp)</figcaption>
+            <img id="pcbImgBareTop" src="/pcb/ai_holopet_bare_top.png" alt="PCB 2 lớp trần chưa hàn linh kiện" loading="lazy" />
+          </figure>
+          <figure class="pcb-fig">
+            <figcaption>1. Ảnh 3D Nghiêng (Đủ 62/62 LK KiCad 10)</figcaption>
+            <img id="pcbImgIso" src="/pcb/ai_holopet_3d_iso.png" alt="PCB 2 lớp 3D góc nghiêng" loading="lazy" />
+          </figure>
+          <figure class="pcb-fig">
+            <figcaption>2. Mặt Trên (62/62 LK: U1, U2 TP4056, pull-up I2C, lọc nguồn USB)</figcaption>
+            <img id="pcbImgTop" src="/pcb/ai_holopet_3d_top.png" alt="PCB mặt trên 3D" loading="lazy" />
+          </figure>
+          <figure class="pcb-fig">
+            <figcaption>3. Mặt Dưới (B.Cu — Mặt Phẳng GND Liền Khối + Via Stitching)</figcaption>
+            <img id="pcbImgBottom" src="/pcb/ai_holopet_3d_bottom.png" alt="PCB mặt dưới 3D" loading="lazy" />
+          </figure>
+          <figure class="pcb-fig">
+            <figcaption>4. PCBA Full Assembly (Gắn Kín Toàn Bộ Module + 2 Màn Hình)</figcaption>
+            <img id="pcbImgFullPcba" src="/pcb/ai_holopet_pcba_full.png" alt="PCBA gắn đủ module 3D" loading="lazy" />
+          </figure>
+        </div>
+
+        <hr />
+        <div class="card-head">
+          <div>
+            <h3>Tải File Thiết Kế &amp; Sản Xuất (Gerber / STEP / KiCad)</h3>
+            <p class="hint">Bộ file Gerber 2 lớp + khoan + Pick &amp; Place sẵn sàng đặt mạch nằm tại: <code>hardware/pcb/fab/</code> (trong thư mục dự án)</p>
+          </div>
+          <div class="btn-row-compact">
+            <a class="btn primary" href="/pcb/ai_holopet.kicad_sch" download>Tải Schematic (.kicad_sch)</a>
+            <a class="btn primary" href="/pcb/ai_holopet.kicad_pcb" download>Tải .kicad_pcb</a>
+            <a class="btn success" href="/pcb/bom.csv" download>Tải BOM JLCPCB (.csv)</a>
+            <a class="btn secondary" href="/pcb/ai_holopet_bare_pcb.step" download>Tải 3D Bo Trần (.step)</a>
+            <a class="btn success" href="/pcb/ai_holopet.step" download>Tải 3D PCB 62 LK (.step)</a>
+            <a class="btn success" href="/pcb/ai_holopet_pcba_full.STEP" download>Tải PCBA Full Module (.step)</a>
+            <a class="btn secondary" href="/pcb/ai_holopet_2d.svg" download>Tải 2D .svg</a>
+            <a class="btn secondary" href="/pcb/erc_report.json" target="_blank">Xem ERC JSON</a>
+            <a class="btn secondary" href="/pcb/drc_report.json" target="_blank">Xem DRC JSON</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js?v=14"></script>
+</body>
+</html>

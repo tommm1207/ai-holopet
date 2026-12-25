@@ -1,0 +1,9 @@
+name = "holopet-remote-relay"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+
+# Tao KV namespace bang: npx wrangler kv namespace create RELAY_KV
+# Roi bo comment ben duoi va dien id KV vao:
+# [[kv_namespaces]]
+# binding = "RELAY_KV"
+# id = "YOUR_KV_NAMESPACE_ID"
