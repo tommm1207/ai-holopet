@@ -6,7 +6,10 @@ Writes ai_holopet_modules.STEP (with the board), ai_holopet_modules_no_board.STE
 picture of each, and one STEP per module in modules_3d/. The KiCad boards are only read: all work is done on copies.
 
 In the device the modules are wired to J1..J10 and sit in the enclosure (hardware/cad); here they lie flat beside the
-board. Module outlines follow the sizes in the shopping list; what is on them is typical, not measured.
+board. The ESP32-S3, screens, amplifier and microphone are the manufacturers' own models (modules_3d/vendor/README.md
+says which, and how they differ from the modules planned for the enclosure); battery and speaker are drawn here.
+
+With a file name as argument it also writes a GLB of the assembly, which render_modules_blender.py photographs.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ import math
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -26,13 +30,16 @@ from hw_paths import FP_ROOT, HARDWARE_DIR, KICAD_CLI, KICAD_ROOT, PCB_DIR
 
 LIB_3D = KICAD_ROOT / "share" / "kicad" / "3dmodels"
 OUT_DIR = PCB_DIR / "modules_3d"
+VENDOR = OUT_DIR / "vendor"
+BOARD = 1.6  # thickness of a KiCad board, mm
+ESP32_OFFSET = (-9.0, -12.75, 0.0)  # its corner is the origin; the footprint's origin is the middle of the 18 x 25.5 mm module
 C = 100.0  # every module is drawn around (100, 100) and exported with that point as its origin
 Color = tuple[float, float, float]
 BLACK, SILVER, GOLD = (0.05, 0.05, 0.06), (0.76, 0.78, 0.81), (0.85, 0.65, 0.20)
 
 
 # ---------------------------------------------------------------------------
-# Plain solids (glass, cell, speaker): a small STEP writer for prisms and cylinders
+# Plain solids (cell, speaker, LED): a small STEP writer for prisms and cylinders
 # ---------------------------------------------------------------------------
 class Solids:
     def __init__(self) -> None:
@@ -166,96 +173,57 @@ class Solids:
 
 
 # ---------------------------------------------------------------------------
-# Module boards: drawn with pcbnew, so pads, print and parts come from the KiCad libraries
+# Modules: the manufacturer's model plus pin headers and connectors from the KiCad library
 # ---------------------------------------------------------------------------
 def _at(x: float, y: float) -> VECTOR2I:
     return VECTOR2I(FromMM(C + x), FromMM(C + y))
 
 
-def add_model(fp: pcbnew.FOOTPRINT, path: Path, z: float = 0.0, turn: float = 0.0) -> None:
+def add_model(fp: pcbnew.FOOTPRINT, path: Path, offset: tuple[float, float, float] = (0.0, 0.0, 0.0), flip: bool = False) -> None:
+    """`offset` in mm with y up; `flip` turns the part over around its y axis (before the offset)."""
     model = pcbnew.FP_3DMODEL()
     model.m_Filename = str(path).replace("\\", "/")
-    model.m_Offset = pcbnew.VECTOR3D(0.0, 0.0, z)
-    model.m_Rotation = pcbnew.VECTOR3D(0.0, 0.0, turn)
+    model.m_Offset = pcbnew.VECTOR3D(*offset)
+    model.m_Rotation = pcbnew.VECTOR3D(0.0, 180.0 if flip else 0.0, 0.0)
     fp.Add3DModel(model)
 
 
-class ModuleBoard:
-    """x to the right, y down (as in KiCad), origin in the middle of the module."""
+class Module:
+    """x to the right, y down (as in KiCad), origin in the middle of the module, underside of its board at z = 0."""
 
-    def __init__(self, name: str, mask: str, work: Path) -> None:
-        self.name, self.mask, self.path = name, mask, work / f"{name}.kicad_pcb"
+    def __init__(self, name: str, work: Path) -> None:
+        self.name, self.path = name, work / f"{name}.kicad_pcb"
         self.board = pcbnew.NewBoard(str(self.path))
-        self.count = 0
-
-    def outline(self, w: float, h: float, radius: float = 1.0) -> None:
-        shape = pcbnew.PCB_SHAPE(self.board, pcbnew.SHAPE_T_RECT)
-        shape.SetStart(_at(-w / 2, -h / 2))
-        shape.SetEnd(_at(w / 2, h / 2))
-        shape.SetCornerRadius(FromMM(radius))
-        self._edge(shape)
-
-    def circle(self, x: float, y: float, r: float) -> None:
-        shape = pcbnew.PCB_SHAPE(self.board, pcbnew.SHAPE_T_CIRCLE)
-        shape.SetCenter(_at(x, y))
-        shape.SetEnd(_at(x + r, y))
-        self._edge(shape)
-
-    def _edge(self, shape: pcbnew.PCB_SHAPE) -> None:
+        shape = pcbnew.PCB_SHAPE(self.board, pcbnew.SHAPE_T_RECT)  # KiCad wants an outline; it is not exported
+        shape.SetStart(_at(-1, -1))
+        shape.SetEnd(_at(1, 1))
         shape.SetLayer(pcbnew.Edge_Cuts)
-        shape.SetWidth(FromMM(0.05))
         self.board.Add(shape)
 
-    def part(self, lib: str, name: str, x: float, y: float, turn: float = 0.0) -> None:
+    def vendor(self, file: str, width: float, height: float, flip: bool = False) -> None:
+        """A model whose corner is its origin and whose board is 1.57 mm thick."""
+        fp = pcbnew.FOOTPRINT(self.board)
+        fp.SetReference(self.name)
+        fp.SetPosition(_at(0, 0))
+        offset = (width / 2, -height / 2, 1.57 - BOARD) if flip else (-width / 2, -height / 2, -BOARD)
+        add_model(fp, VENDOR / file, offset, flip)
+        self.board.Add(fp)
+
+    def part(self, ref: str, lib: str, name: str, x: float, y: float, turn: float = 0.0) -> None:
         fp = pcbnew.FootprintLoad(str(Path(FP_ROOT) / f"{lib}.pretty"), name)
         if fp is None:
             raise RuntimeError(f"KiCad footprint not found: {lib}:{name}")
-        self.count += 1
-        fp.SetReference(f"X{self.count}")
+        fp.SetReference(f"{self.name}_{ref}")
         fp.SetPosition(_at(x, y))
         fp.SetOrientationDegrees(turn)
-        for item in list(fp.GraphicalItems()):
-            if item.GetLayer() == pcbnew.F_SilkS:
-                item.SetLayer(pcbnew.User_9)  # keep the library print off the small boards
-        fp.Reference().SetVisible(False)
-        fp.Value().SetVisible(False)
         self.board.Add(fp)
 
-    def pins(self, count: int, x: float, y: float, turn: float) -> None:
-        """A 2.54 mm pin header centred on (x, y): turn 90 = along x (pin 1 left), 0 = along y (pin 1 on top)."""
-        half = (count - 1) * 1.27
-        self.part("Connector_PinHeader_2.54mm", f"PinHeader_1x{count:02d}_P2.54mm_Vertical",
-                  x - half if turn else x, y if turn else y - half, turn)
-
-    def text(self, text: str, x: float, y: float, size: float = 0.8, turn: float = 0.0) -> None:
-        item = pcbnew.PCB_TEXT(self.board)
-        item.SetText(text)
-        item.SetPosition(_at(x, y))
-        item.SetLayer(pcbnew.F_SilkS)
-        item.SetTextSize(VECTOR2I(FromMM(size), FromMM(size)))
-        item.SetTextThickness(FromMM(size * 0.16))
-        item.SetTextAngleDegrees(turn)
-        self.board.Add(item)
-
-    def solids(self, solids: Solids, work: Path) -> None:
-        fp = pcbnew.FOOTPRINT(self.board)
-        fp.SetReference("BODY")
-        fp.Reference().SetVisible(False)
-        fp.SetPosition(_at(0, 0))
-        add_model(fp, solids.save(work / f"{self.name}_body.step"))
-        self.board.Add(fp)
+    def pins(self, count: int, y: float) -> None:
+        """A 2.54 mm pin header along x, centred on (0, y)."""
+        self.part("pins", "Connector_PinHeader_2.54mm", f"PinHeader_1x{count:02d}_P2.54mm_Vertical", -(count - 1) * 1.27, y, 90)
 
     def save(self) -> Path:
         pcbnew.SaveBoard(str(self.path), self.board)
-        # pcbnew does not expose the stackup to Python: write it into the file. It gives the board its colour.
-        stack = (f'(stackup (layer "F.SilkS" (type "Top Silk Screen") (color "White")) (layer "F.Mask" (type "Top Solder Mask") (color "{self.mask}") (thickness 0.01))'
-                 ' (layer "F.Cu" (type "copper") (thickness 0.035))'
-                 f' (layer "dielectric 1" (type "core") (color "{self.mask}") (thickness 1.51) (material "FR4") (epsilon_r 4.5) (loss_tangent 0.02))'
-                 f' (layer "B.Cu" (type "copper") (thickness 0.035)) (layer "B.Mask" (type "Bottom Solder Mask") (color "{self.mask}") (thickness 0.01)))')
-        text, hits = re.subn(r"\(setup\b", lambda m: m.group() + " " + stack, self.path.read_text(encoding="utf-8"), count=1)
-        if hits != 1:
-            raise RuntimeError(f"{self.path}: no (setup) section")
-        self.path.write_text(text, encoding="utf-8")
         return self.path
 
 
@@ -267,12 +235,13 @@ def run_cli(*args: str) -> str:
     return log
 
 
-def export_step(board: Path, out: Path, *options: str) -> Path:
+def export_3d(kind: str, board: Path, out: Path, *options: str) -> Path:
+    """`kind`: step or glb."""
     # kicad-cli first writes a file with a fixed name into the output folder: exports that run side by side need a
     # folder each, or they mix up their files.
-    with tempfile.TemporaryDirectory(prefix="holopet_step_") as folder:
+    with tempfile.TemporaryDirectory(prefix="holopet_3d_") as folder:
         result = Path(folder) / out.name
-        run_cli("pcb", "export", "step", "--force", "--subst-models", *options, "--output", str(result), str(board))
+        run_cli("pcb", "export", kind, "--force", "--subst-models", *options, "--output", str(result), str(board))
         shutil.move(str(result), str(out))
     return out
 
@@ -281,74 +250,56 @@ def export_step(board: Path, out: Path, *options: str) -> Path:
 # The modules
 # ---------------------------------------------------------------------------
 def build_modules(work: Path) -> dict[str, Path]:
-    R, CAP = ("Resistor_SMD", "R_0603_1608Metric"), ("Capacitor_SMD", "C_0603_1608Metric")
     out: dict[str, Path] = {}
-    boards: dict[str, tuple[Path, str]] = {}  # name -> (board file, its origin)
+    boards: dict[str, tuple[Path, list[str]]] = {}  # name -> (board file, export options)
+    bare = ["--no-board-body", "--user-origin", f"{C}x{C}mm"]
 
-    amp = ModuleBoard("MAX98357A", "#4B1F7A", work)
-    amp.outline(17.5, 18.5)
-    amp.pins(7, 0, 7.6, 90)
-    for i, label in enumerate(("LRC", "BCK", "DIN", "GAIN", "SD", "GND", "VIN")):
-        amp.text(label, (i - 3) * 2.54, 4.6, 0.75, 90)
-    amp.part("Package_DFN_QFN", "QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm", 0, 0.6)
-    amp.part("TerminalBlock_Phoenix", "TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal", 1.75, -5.4, 180)
-    for (lib, name), x, y in ((CAP, -5, 0.4), (CAP, -5, 2.2), (R, 5, 0.4), (R, 5, 2.2)):
-        amp.part(lib, name, x, y)
-    boards["MAX98357A"] = (amp.save(), f"{C}x{C}mm")
+    amp = Module("MAX98357A", work)
+    amp.vendor("adafruit_3006_max98357.step", 17.78, 19.05)
+    amp.pins(7, 6.985)
+    amp.part("terminal", "TerminalBlock_Phoenix", "TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal", 1.70, -5.965, 180)
+    boards["MAX98357A"] = (amp.save(), bare)
 
-    mic = ModuleBoard("INMP441", "#101820", work)
-    mic.circle(0, 0, 7.0)
-    mic.pins(3, 0, -4.9, 90)
-    mic.pins(3, 0, 4.9, 90)
-    mic.part("Sensor_Audio", "ST_HLGA-6_3.76x4.72mm_P1.65mm", 0, 0, 90)
-    mic.part("Capacitor_SMD", "C_0402_1005Metric", 4.6, 0, 90)
-    mic.part("Resistor_SMD", "R_0402_1005Metric", -4.6, 0, 90)
-    boards["INMP441"] = (mic.save(), f"{C}x{C}mm")
+    mic = Module("MIC_I2S", work)
+    mic.vendor("adafruit_6049_i2s_mic.step", 16.51, 12.70)
+    mic.pins(6, 3.81)
+    boards["MIC_I2S"] = (mic.save(), bare)
 
-    oled = ModuleBoard("OLED_0.96", "#123A8C", work)
-    oled.outline(27.0, 27.0)
-    for x in (-11.5, 11.5):
-        for y in (-11.5, 11.5):
-            oled.circle(x, y, 1.1)
-    oled.pins(4, 0, -11.8, 90)
-    for i, label in enumerate(("GND", "VCC", "SCL", "SDA")):
-        oled.text(label, (i - 1.5) * 2.54, -9.6, 0.7)
-    glass = Solids().box("glass", 0, 0.4, 26.4, 17.6, 1.6, 3.0, (0.07, 0.08, 0.10))
-    glass.box("active_area", 0, 1.4, 21.7, 10.9, 3.0, 3.04, (0.02, 0.30, 0.42)).box("flex", 0, -11.0, 12.0, 3.0, 1.6, 1.8, (0.60, 0.36, 0.08))
-    oled.solids(glass, work)
-    boards["OLED_0.96"] = (oled.save(), f"{C}x{C}mm")
+    oled = Module("OLED_128x64", work)
+    oled.vendor("adafruit_938_oled_128x64.step", 35.56, 33.02, flip=True)
+    oled.pins(8, -13.97)
+    boards["OLED_128x64"] = (oled.save(), bare)
 
-    ips = ModuleBoard("IPS_2.0_ST7789", "#101820", work)
-    ips.outline(47.8, 34.6)
-    ips.pins(8, -22.0, 0, 0)
-    for y in (-14.8, 14.8):
-        ips.circle(-21.6, y, 1.1)
-    lcd = Solids().box("frame", 2.0, 0, 42.8, 33.2, 1.6, 3.4, (0.80, 0.82, 0.84), 0.6)
-    lcd.box("glass", 2.0, 0, 42.2, 32.4, 3.4, 3.9, (0.03, 0.03, 0.04)).box("active_area", 2.4, 0, 40.8, 30.6, 3.9, 3.94, (0.04, 0.12, 0.22))
-    ips.solids(lcd, work)
-    boards["IPS_2.0_ST7789"] = (ips.save(), f"{C}x{C}mm")
+    ips = Module("IPS_2.0_ST7789", work)
+    ips.vendor("adafruit_4311_ips_2.0.step", 35.56, 59.06, flip=True)
+    ips.pins(11, 26.99)
+    boards["IPS_2.0_ST7789"] = (ips.save(), bare)
 
-    speaker = Solids().disc("magnet", 0, 0, 8.5, 0.0, 2.6, SILVER).disc("basket", 0, 0, 14.0, 2.6, 4.2, BLACK)
-    speaker.disc("surround", 0, 0, 12.8, 4.2, 4.9, (0.16, 0.16, 0.18)).disc("cone", 0, 0, 10.2, 4.9, 5.2, (0.30, 0.30, 0.33))
-    speaker.disc("cap", 0, 0, 5.0, 5.2, 6.0, (0.55, 0.56, 0.60))
+    speaker = Solids().disc("magnet", 0, 0, 8.0, 0.0, 2.2, SILVER).disc("yoke", 0, 0, 9.2, 2.2, 2.8, (0.62, 0.64, 0.67))
+    speaker.disc("basket", 0, 0, 14.0, 2.8, 4.3, SILVER).disc("gasket", 0, 0, 13.6, 4.3, 4.7, BLACK)
+    for ring, (radius, top) in enumerate(((12.4, 5.1), (11.2, 5.4), (9.8, 5.2), (8.4, 5.0))):
+        speaker.disc(f"cone_{ring}", 0, 0, radius, 4.7, top, (0.10 + 0.02 * ring,) * 3)
+    speaker.disc("cap", 0, 0, 5.2, 5.0, 6.1, (0.14, 0.14, 0.16))
+    speaker.box("terminal_board", 0, -12.6, 9.0, 3.4, 1.9, 2.7, (0.45, 0.30, 0.12))
+    for x in (-2.6, 2.6):
+        speaker.disc("solder", x, -13.0, 0.9, 1.3, 1.9, SILVER)
     out["LOA_28mm"] = speaker.save(OUT_DIR / "LOA_28mm.step")
 
-    cell = Solids().box("cell", 0, 0, 30.0, 40.0, 0.0, 10.0, SILVER, 1.2).box("tape", 0, -18.2, 30.3, 4.4, -0.1, 10.1, GOLD, 1.2)
-    cell.box("label", 0, 2.0, 22.0, 24.0, 10.0, 10.04, (0.16, 0.34, 0.60))
+    cell = Solids().box("pouch", 0, 1.0, 29.6, 37.6, 0.2, 9.8, SILVER, 1.6).box("seal", 0, -18.6, 29.0, 2.6, 4.0, 4.5, SILVER)
+    cell.box("protection_board", 0, -18.9, 24.0, 2.0, 4.5, 5.5, (0.05, 0.25, 0.12)).box("tape", 0, -16.4, 29.9, 3.4, 0.1, 9.9, GOLD, 1.6)
     out["PIN_LIPO_103040"] = cell.save(OUT_DIR / "PIN_LIPO_103040.step")
-
-    for key, folder, stem in (("BO_THE_NHO", "pcb_sd_wing", "tommm_sd_wing"), ("BO_USB_C", "pcb_usbc_wing", "tommm_usbc_wing")):
-        copy = work / f"{key}.kicad_pcb"
-        shutil.copyfile(HARDWARE_DIR / folder / f"{stem}.kicad_pcb", copy)
-        boards[key] = (copy, f"{C}x99mm")  # the middle of both wing boards
-    with ThreadPoolExecutor() as pool:
-        done = pool.map(lambda job: export_step(job[1][0], OUT_DIR / f"{job[0]}.step", "--user-origin", job[1][1], "--include-pads",
-                                                "--include-silkscreen"), boards.items())
-        out.update(zip(boards, done))
 
     # The KiCad library has the footprint of the halo LEDs (SK6812MINI 3535) but no 3D model for it.
     led = Solids().box("led_body", 0, 0, 3.5, 3.5, 0.0, 1.9, (0.93, 0.93, 0.90), 0.3).disc("led_lens", 0, 0, 1.45, 1.9, 1.93, (0.98, 0.86, 0.35))
     out["SK6812MINI"] = led.save(OUT_DIR / "SK6812MINI.step")
+
+    for key, folder, stem in (("BO_THE_NHO", "pcb_sd_wing", "tommm_sd_wing"), ("BO_USB_C", "pcb_usbc_wing", "tommm_usbc_wing")):
+        copy = work / f"{key}.kicad_pcb"
+        shutil.copyfile(HARDWARE_DIR / folder / f"{stem}.kicad_pcb", copy)
+        boards[key] = (copy, ["--user-origin", f"{C}x99mm", "--include-pads", "--include-silkscreen"])  # the middle of both wings
+    with ThreadPoolExecutor() as pool:
+        done = pool.map(lambda job: export_3d("step", job[1][0], OUT_DIR / f"{job[0]}.step", *job[1][1]), boards.items())
+        out.update(zip(boards, done))
 
     out["CAM_BIEN_TU_TO92"] = LIB_3D / "Package_TO_SOT_THT.3dshapes" / "TO-92_Inline.step"
     return out
@@ -356,19 +307,19 @@ def build_modules(work: Path) -> dict[str, Path]:
 
 # name -> (x, y of its middle in the main board's KiCad coordinates, turn in degrees, height, connector it is wired to)
 PLACES: dict[str, tuple[float, float, float, float, str]] = {
-    "PIN_LIPO_103040": (-6.0, 27.0, 0.0, 0.0, "J10"),
+    "PIN_LIPO_103040": (-6.0, 27.0, 0.0, -1.8, "J10"),
     "BO_THE_NHO": (2.0, 68.0, 0.0, 0.0, "J7"),
-    "BO_USB_C": (22.0, 101.0, 0.0, 0.0, "J1"),
-    "IPS_2.0_ST7789": (59.0, 106.0, 0.0, 0.0, "J2"),
-    "OLED_0.96": (101.0, 105.0, 0.0, 0.0, "J8"),
-    "INMP441": (98.0, 81.0, 0.0, 0.0, "J3"),
-    "CAM_BIEN_TU_TO92": (83.0, 82.0, 0.0, 4.0, "J5"),
-    "LOA_28mm": (106.0, 57.0, 0.0, 0.0, "J6"),
-    "MAX98357A": (100.0, 28.0, 0.0, 0.0, "J4"),
+    "BO_USB_C": (21.0, 101.0, 0.0, 0.0, "J1"),
+    "IPS_2.0_ST7789": (63.0, 106.0, 270.0, 0.1, "J2"),
+    "OLED_128x64": (113.0, 103.0, 0.0, 1.2, "J8"),
+    "MIC_I2S": (99.0, 77.0, 0.0, 0.0, "J3"),
+    "CAM_BIEN_TU_TO92": (84.5, 83.0, 0.0, 0.6, "J5"),
+    "LOA_28mm": (107.0, 53.0, 0.0, -1.8, "J6"),
+    "MAX98357A": (101.0, 25.0, 0.0, 1.0, "J4"),
 }
 
 
-def build_assembly(modules: dict[str, Path], work: Path) -> None:
+def build_assembly(modules: dict[str, Path], work: Path, mesh: Path | None) -> None:
     source = PCB_DIR / "ai_holopet.kicad_pcb"
     copy = work / "ai_holopet_modules.kicad_pcb"
     shutil.copyfile(source, copy)
@@ -377,17 +328,23 @@ def build_assembly(modules: dict[str, Path], work: Path) -> None:
         led = board.FindFootprintByReference(ref)
         led.Models().clear()
         add_model(led, modules["SK6812MINI"])
+    esp32 = board.FindFootprintByReference("U1")
+    esp32.Models().clear()
+    add_model(esp32, VENDOR / "espressif_ESP32-S3-WROOM-1.step", ESP32_OFFSET)
     for name, (x, y, turn, z, _wired_to) in PLACES.items():
         fp = pcbnew.FOOTPRINT(board)
         fp.SetReference(name)
         fp.SetPosition(VECTOR2I(FromMM(x), FromMM(y)))
         fp.SetOrientationDegrees(turn)
-        add_model(fp, modules[name], z - 1.6)  # footprint models start on top of the 1.6 mm board; modules lie level with it
+        add_model(fp, modules[name], (0.0, 0.0, z - BOARD))  # footprint models start on top of the board; modules lie level with it
         board.Add(fp)
     pcbnew.SaveBoard(str(copy), board)
-    jobs = {"ai_holopet_modules": [], "ai_holopet_modules_no_board": ["--no-board-body"]}
+    jobs = [("step", PCB_DIR / "ai_holopet_modules.STEP", []), ("step", PCB_DIR / "ai_holopet_modules_no_board.STEP", ["--no-board-body"])]
+    if mesh:
+        jobs.append(("glb", mesh, ["--user-origin", "50x64mm", "--include-tracks", "--include-pads", "--include-zones", "--include-soldermask",
+                                   "--include-silkscreen"]))
     with ThreadPoolExecutor() as pool:
-        list(pool.map(lambda job: export_step(copy, PCB_DIR / f"{job[0]}.STEP", *job[1]), jobs.items()))
+        list(pool.map(lambda job: export_3d(job[0], copy, job[1], *job[2]), jobs))
 
 
 def render(work: Path) -> None:
@@ -423,7 +380,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="holopet_modules_") as tmp:
         work = Path(tmp)
         modules = build_modules(work)
-        build_assembly(modules, work)
+        build_assembly(modules, work, Path(sys.argv[1]) if len(sys.argv) > 1 else None)
         render(work)
     for name, place in PLACES.items():
         print(f"{name:18s} {place[4]}")

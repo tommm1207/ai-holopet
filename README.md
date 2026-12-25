@@ -2,7 +2,7 @@
 
 Compact **12-Face Regular Dodecahedron** desk AI companion (**Tomi**) built around an **ESP32-S3-WROOM-1-N16R8** on a **2-layer Flat-Bottom Upright Chamfered-Pentagon PCB** (73.2 × 69.8 mm, `R=41mm`, `R_cut=36.6mm`, `1.8mm` fillets; **62 BOM components + 3 M3 mounting holes = 65 KiCad footprints**) with two small 2-layer wing boards (**USB-C**, **MicroSD SPI**), a **Hidden Bottom-Up M2.5 Enclosure (`3× M2.5 × 12` screws, `18°` orange tactile latching power button, `44×35mm` `103040` LiPo tray with a hold-down cover, translucent halo belt)**, **Native USB HID Laptop Wake/Control + Wake-on-LAN**, **3-Mode `2.0"` IPS `320×240` + `0.96"` OLED Dual-Screen Hologram Display**, **Neural `sherpa-onnx` CAM++ Voice Enrollment / Speaker Verification**, and a **Runner + Multi-Provider AI Backend (<25s end-to-end budget)**.
 
-> **Status: simulation phase.** Everything in this repository is generated and checked by software (KiCad ERC/DRC, unit tests, firmware build). No board has been manufactured and nothing has been measured on real hardware — no EMI, audio, battery-life or frame-rate figure exists yet. See [Before ordering / first power-up](#before-ordering--first-power-up).
+> **Status: designed and simulated, not built yet.** The circuit boards, enclosure, firmware and server are complete as designs and pass their software checks (KiCad ERC/DRC, automated tests, firmware build). No physical device exists yet, so sound, battery life, temperature and frame rate have not been measured. See [Before ordering / first power-up](#before-ordering--first-power-up).
 
 ---
 
@@ -14,13 +14,15 @@ A desk companion designed from the circuit up: schematic, 2-layer PCB, an enclos
 |---|---|
 | ![Enclosure turning](docs/media/enclosure_spin.gif) | ![Main board with every module, turning](docs/media/board_modules_spin.gif) |
 
-*Both filmed in SOLIDWORKS from the STEP files of this repository (videos: [enclosure](docs/media/enclosure_spin.mp4), [board](docs/media/board_modules_spin.mp4)). The modules are laid out around the board for viewing; in the device they sit in the enclosure and are joined by wires.*
+*Videos: [enclosure](docs/media/enclosure_spin.mp4) (filmed in SOLIDWORKS), [board](docs/media/board_modules_spin.mp4). The board pictures are computer renders of the CAD files, not photos: nothing has been built yet. The modules are laid out around the board for viewing; in the device they sit in the enclosure and are joined by wires.*
 
-![Main board and modules in SOLIDWORKS](docs/media/board_modules_solidworks.png)
+![Main board and modules, rendered from the CAD files](docs/media/board_modules.png)
 
 | Parts only, board hidden | Web simulator |
 |---|---|
-| ![Parts without the board](docs/media/board_modules_no_board_solidworks.png) | ![Web simulator](docs/media/web_studio.png) |
+| ![Parts without the board](docs/media/board_modules_no_board.png) | ![Web simulator](docs/media/web_studio.png) |
+
+*3D models: ESP32-S3-WROOM-1 by [Espressif](https://github.com/espressif/kicad-libraries) (CC-BY-SA 4.0); 2.0" IPS, OLED, amplifier and microphone boards by [Adafruit](https://github.com/adafruit/Adafruit_CAD_Parts) (MIT); connectors and small parts from the KiCad library. The Adafruit boards stand in for the generic modules the enclosure is designed for: the OLED shown is 1.3" (planned: 0.96") and the microphone is an ICS-43434 (planned: INMP441). [Details](hardware/pcb/modules_3d/vendor/README.md).*
 
 ![Rear, layers and underside of the enclosure](hardware/cad/exports/holocore_enclosure_views.png)
 
